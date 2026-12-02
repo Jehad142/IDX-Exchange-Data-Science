@@ -491,14 +491,14 @@ def add_hoa_features(df):
 
     return df
 
-def add_comparable_sales(df, history, k=5, lookback_months=6):
+def add_comparable_sales(df, history, k=10, lookback_months=12):
     """Create comparable-sales features from earlier property sales.
 
     Args:
         df (pd.DataFrame): Properties to generate features for.
         history (pd.DataFrame): Historical properties with closing prices.
-        k (int): Number of nearest comparable sales.
-        lookback_months (int): Number of previous months to consider.
+        k : Number of nearest comparable sales.
+        lookback_months : Number of previous months to consider.
 
     Returns:
         pd.DataFrame: Dataset with comparable-sales features.
@@ -515,12 +515,14 @@ def add_comparable_sales(df, history, k=5, lookback_months=6):
 
     # Keep historical sales with valid values
     history = history[history["Latitude"].between(-90, 90) & history["Longitude"].between(-180, 180)
-                      & (history["PricePerSqft"] > 0) & history["CloseDate"].notna()].copy()
+                      & (history["PricePerSqft"] > 0) & np.isfinite(history["PricePerSqft"])
+                      & history["CloseDate"].notna()].copy()
 
     # Initialize comparable features
     df["LogCompPricePerSqft"] = np.nan
     df["LogCompImpliedPrice"] = np.nan
     df["CompDistanceKm"] = np.nan
+    df["LogCompMedianPrice"] = np.nan  # New feature
 
     earth_radius_km = 6371.0
 
@@ -542,8 +544,7 @@ def add_comparable_sales(df, history, k=5, lookback_months=6):
         tree = BallTree(np.radians(past_sales[["Latitude", "Longitude"]].to_numpy()), metric="haversine")
 
         # Select properties listed in the current month
-        homes = ((listing_month == month) & df["Latitude"].between(-90, 90)
-                 & df["Longitude"].between(-180, 180) & (df["LivingArea"] > 0))
+        homes = ((listing_month == month) & df["Latitude"].between(-90, 90) & df["Longitude"].between(-180, 180))
 
         if not homes.any():
             continue
@@ -554,14 +555,23 @@ def add_comparable_sales(df, history, k=5, lookback_months=6):
         # Calculate median comparable price per square foot
         comp_ppsf = np.median(past_sales["PricePerSqft"].to_numpy()[indices], axis=1)
 
+        # Calculate median comparable closing price (new)
+        comp_price = np.median(past_sales["ClosePrice"].to_numpy()[indices], axis=1)
+
+        # Keep valid living area for implied price calculation
+        living_area = df.loc[homes, "LivingArea"].where(df.loc[homes, "LivingArea"] > 0)
+
         # Add comparable-sales features
         df.loc[homes, "LogCompPricePerSqft"] = np.log(comp_ppsf)
 
-        df.loc[homes, "LogCompImpliedPrice"] = np.log(comp_ppsf * df.loc[homes, "LivingArea"].to_numpy())
+        df.loc[homes, "LogCompImpliedPrice"] = np.log(comp_ppsf * living_area.to_numpy())
 
         df.loc[homes, "CompDistanceKm"] = (distances.mean(axis=1) * earth_radius_km)
 
+        df.loc[homes, "LogCompMedianPrice"] = np.log(comp_price)
+
     return df
+
 
 def add_flooring_features(df):
     """Create flooring material and missing-value indicators.
