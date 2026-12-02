@@ -20,6 +20,8 @@ import joblib
 import numpy as np
 import pandas as pd
 import streamlit as st
+import folium
+from streamlit_folium import st_folium
 
 # Define project directories
 BASE_DIR = Path(__file__).resolve().parent
@@ -29,7 +31,7 @@ SRC_DIR = BASE_DIR / "src"
 sys.path.insert(0, str(SRC_DIR))
 
 # Load saved model and test data set
-MODEL_PATH = BASE_DIR / "models" / "xgboost_school_hoa_flooring_tuned.joblib"
+MODEL_PATH = BASE_DIR / "models" / "xgboost_school_hoa_flooring_comps_tuned.joblib"
 
 FEATURES_PATH = BASE_DIR / "results" / "streamlit_test_features.csv"
 
@@ -79,6 +81,15 @@ if option == "Select an existing property":
     
     selected_property = X_test.iloc[[property_index]]
 
+    # Get property coords
+    latitude = selected_property["Latitude"].iloc[0]
+    longitude = selected_property["Longitude"].iloc[0]
+
+    # Display property location on map
+    m = folium.Map(location=[latitude, longitude], zoom_start=16)
+    folium.Marker([latitude, longitude]).add_to(m)
+    st_folium(m, width=500, height=300, returned_objects=[])
+
     if st.button("Predict Closing Price"):
         # Predict log closing price
         predicted_log_price = model.predict(selected_property)[0]
@@ -118,6 +129,14 @@ else:
                            f"{addresses.iloc[i]['PostalCode']}"))
     
     ref_property = X_test.iloc[ref_index]
+    #  Get property coords
+    latitude = ref_property["Latitude"]
+    longitude = ref_property["Longitude"]
+
+    # Display property location on map
+    m = folium.Map(location=[latitude, longitude], zoom_start=16)
+    folium.Marker([latitude, longitude]).add_to(m)
+    st_folium(m, width=500, height=300, returned_objects=[])
 
     st.info("Modify the property characteristics below. "
             "Other features are taken from the selected reference property.")
@@ -136,6 +155,8 @@ else:
     input_property["BedroomsTotal"] = bedrooms
     input_property["BathroomsTotalInteger"] = bathrooms
     input_property["LotSizeSquareFeet"] = lot_size
+    # Update implied comparable price using the new living area
+    input_property["LogCompImpliedPrice"] = (input_property["LogCompPricePerSqft"] + np.log(living_area))
 
     if st.button("Predict Closing Price"):
         # Predict log closing price
