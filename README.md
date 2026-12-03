@@ -5,26 +5,19 @@
 [Methodology](#data-preprocessing) |
 [Evaluation](#model-evaluation) |
 [Application](#streamlit-application) |
-[Reproducibility](#reproducibility-instructions)
+[Reproducibility](#reproducibility-instructions) |
+[Execution](#execution-instructions) |
+[Limitations](#limitations-and-future-work)
 
 ## Project Overview
 
 This project develops machine learning models to predict the closing
 price of single-family residential properties in California based on
-their available characteristics at the time of prediction, regardless
-of whether they are currently listed for sale.
+their available characteristics at the time of prediction.
 
 The repository contains exploratory data analysis (EDA), preprocessing
 workflows, feature engineering, model development, performance
 evaluation, and an interactive Streamlit application.
-
-## Core Capabilities
-
-- Processes historical California residential property data using a consistent preprocessing workflow.
-- Engineers property-specific, geographical, and market-related features.
-- Compares baseline and advanced machine learning models.
-- Implements time-based cross-validation, hyperparameter optimization, and held-out test evaluation.
-- Provides an interactive Streamlit application for residential property price prediction.
 
 ## Dataset
 
@@ -38,11 +31,12 @@ The data contains residential property characteristics, geographical information
 
 A chronological splitting strategy is used to evaluate the ability of the models to generalize to future property transactions.
 
-| Dataset | Period | Months |
-|---------|--------|-------:|
-| Training | January 2024 – February 2026 | 26 |
-| Validation | March 2026 | 1 |
-| Testing | April 2026 | 1 |
+| Dataset | Period | Months | Records Before Cleaning | Records After Cleaning |
+|---------|--------|-------:|------------------------:|-----------------------:|
+| Training | January 2024 – February 2026 | 26 | 568,074 | 281,762 |
+| Validation | March 2026 | 1 | 23,372 | 11,390 |
+| Testing | April 2026 | 1 | 24,261 | 12,310 |
+| **Total** | **January 2024 – April 2026** | **28** | **615,707** | **305,462** |
 
 The validation dataset is used for model comparison and selection, while the test dataset is reserved for final performance evaluation.
 
@@ -89,18 +83,11 @@ flowchart TD
 
 ## Data Preprocessing
 
-A consistent preprocessing workflow is implemented to prepare residential property data for machine learning.
+A consistent preprocessing workflow is implemented across the training, validation, and test datasets, including:
 
-The preprocessing workflow includes:
-
-- Combining monthly CRMLS datasets.
-- Selecting relevant residential property characteristics.
-- Removing irrelevant and potentially leakage-prone features.
+- Data cleaning, feature selection, and removal of leakage-prone variables.
 - Handling missing numerical, categorical, and binary values.
-- Encoding categorical variables.
-- Applying target encoding to selected geographical features.
-- Transforming the closing-price target.
-- Maintaining consistent feature representations across training, validation, and test datasets.
+- Categorical encoding, including target encoding of selected geographical features.
 
 Preprocessing operations that learn from the data are fitted using the training dataset to prevent information leakage.
 
@@ -114,7 +101,7 @@ Several feature engineering strategies are investigated to determine their contr
 | HOA | Homeowners association membership and fee information |
 | Flooring | Property flooring characteristics |
 | Bed to Bath Ratio | Relationship between bedroom and bathroom counts |
-| Comparable Sales | Historical sales information from similar properties |
+| Comparable Sales | Historical sales information from the five nearest properties sold within the previous six months |
 
 Feature combinations are evaluated to identify which engineered features improve predictive performance.
 
@@ -135,23 +122,15 @@ Multiple regression algorithms are investigated to establish baseline performanc
 
 ### Cross-Validation Strategy
 
-A five-fold month-based cross-validation strategy is used to preserve the chronological structure of the dataset and prevent temporal data leakage.
+A five-fold month-based cross-validation strategy is used to preserve the chronological structure of the dataset and evaluate model generalization to future property transactions.
 
 Although 26 months of historical training data are available, an 18-month rolling training window is used during training and cross-validation.
 
-This approach allows the models to learn from recent historical property transactions, while evaluating their ability to generalize to subsequent months.
-
 ### Hyperparameter Optimization
 
-Hyperparameter optimization is performed to improve model generalization and predictive accuracy.
+`RandomizedSearchCV` is used to optimize XGBoost hyperparameters, including maximum tree depth (max_depth), learning rate (learning_rate), and number of estimators (n_estimators).
 
-RandomizedSearchCV is used to investigate selected hyperparameter combinations for XGBoost, including:
-
-- Maximum tree depth (`max_depth`)
-- Learning rate (`learning_rate`)
-- Number of estimators (`n_estimators`)
-
-The best configuration is selected based on mean cross-validation R² and MdAPE.
+The best configuration is selected based on mean cross-validation R².
 
 ## Model Evaluation
 
@@ -161,51 +140,51 @@ Model performance is evaluated using the following regression metrics:
 
 | Metric | Description |
 |--------|-------------|
-| R² | Proportion of target variance explained by the model |
+| R² | Coefficient of determination |
 | MAE | Mean absolute prediction error in dollars |
 | MAPE | Mean absolute percentage error |
 | MdAPE | Median absolute percentage error |
 
-### Best-Performing Models
+### Model Comparison
 
-Based on the model comparison, feature engineering experiments, and
-hyperparameter optimization, Random Forest and XGBoost were selected
-as the final models for residential property price prediction.
+The following table summarizes the March 2026 validation performance
+of selected models using School Districts, HOA, Flooring, and
+Comparable Sales features.
 
-The final feature combinations for each model are pending team review.
+| Model | R² | MAE ($) | MAPE (%) | MdAPE (%) |
+|-------|---:|--------:|---------:|----------:|
+| Random Forest | 0.8975 | 148,664.30 | 11.10 | 7.61 |
+| XGBoost | 0.9083 | 144,078.88 | 10.90 | 7.73 |
+| **Tuned XGBoost** | **0.9165** | **135,936.05** | **10.22** | **7.06** |
 
-The corresponding performance results on the held-out April 2026
-test dataset will be reported once the final feature combinations
-are confirmed.
+### Best-Performing Model
+
+Tuned XGBoost with School Districts, HOA, Flooring, and Comparable
+Sales was selected as the final prediction model based on validation
+performance.
+
+| Metric | Validation (March 2026) | Test (April 2026) |
+|--------|------------------------:|------------------:|
+| R² | 0.9165 | 0.9077 |
+| MAE ($) | 135,936.05 | 146,370.47 |
+| MAPE (%) | 10.22 | 10.63 |
+| MdAPE (%) | 7.06 | 7.43 |
 
 ### Additional Performance Analysis
 
-Model performance is further investigated through:
-
-- Actual versus predicted closing prices.
-- Prediction error distributions.
-- Performance across different property price ranges.
-- Feature importance analysis.
-- Comparison of baseline and feature-engineered models.
+Model performance is further investigated through actual versus predicted prices, residual analysis, prediction errors across property price ranges, and feature importance analysis. Detailed results and visualizations are available in the model development and evaluation notebooks.
 
 ## Streamlit Application
 
-An interactive Streamlit application is developed to demonstrate the practical use of the trained machine learning models.
+An interactive Streamlit application demonstrates the practical use of the final trained XGBoost model, providing residential property price predictions and interactive property maps.
 
-The application allows users to:
-
-- Select an existing residential property from available local data.
-- Enter or modify property characteristics.
-- Generate an estimated closing price.
-- Compare predicted and actual closing prices when available.
-
-The application uses saved model artifacts and the corresponding preprocessing workflow to generate predictions.
+The application uses the saved model pipeline and precomputed property features. See the [Execution Instructions](#launch-the-streamlit-application) to launch the application.
 
 ## Repository Map
 
 ```text
 .
-|── data                       # Local datasets (excluded from version control)
+├── data                       # Local datasets (excluded from version control)
 ├── external_data/
 │   └── GeoJSON.geojson        # School district geographical boundaries
 ├── notebooks/                 # Data analysis, model development, and evaluation
@@ -269,12 +248,6 @@ For more precise reproduction of the documented Python environment, use the foll
 
 ```bash
 python -m pip install -r requirements-lock.txt
-```
-
-The complete dependency snapshot was generated using:
-
-```bash
-python -m pip freeze > requirements-lock.txt
 ```
 
 **Platform note:** The dependency snapshot was generated on macOS (Apple Silicon) using Python 3.11. Some dependencies may be platform-specific and require adjustments when installing on Windows or Linux.
@@ -354,10 +327,18 @@ From the repository root run:
 streamlit run app.py
 ```
 
+The application opens at [http://localhost:8501](http://localhost:8501)
+
+Users can:
+
+- Select an existing property or modify the characteristics of a reference property.
+- View the property location on an interactive map.
+- Generate an estimated closing price using the trained XGBoost model.
+- Compare predicted and actual closing prices and view the absolute percentage error for existing properties.
+
 ## Limitations and Future Work
 
-- Model performance depends on the availability and quality of property characteristics.
+- Predictive accuracy depends on the quality and availability of property characteristics and historical sales data.
+- Model performance may vary across geographical regions and property price ranges.
 - Changes in housing market conditions may affect predictive accuracy over time.
-- Prediction accuracy may vary across geographical regions and property price ranges.
-- Periodic retraining with updated market data may improve generalization.
-- Additional geographical and economic features could be investigated.
+- Future work could explore additional neighborhood and economic features and retraining the model with updated market data to improve predictive performance.
